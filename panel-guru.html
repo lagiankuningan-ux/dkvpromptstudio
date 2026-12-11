@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel Guru — DKV Prompt Studio</title>
+<style>
+:root{--bg:#0d1020;--card:#161c33;--line:#26304f;--txt:#e8ecf7;--sub:#8b98ad;--acc:#7c5cff;--cyan:#22d3ee;--gold:#fbbf24}
+html[data-theme="light"]{--bg:#f2f4fa;--card:#ffffff;--line:#dde3f2;--txt:#1a1f33;--sub:#5a6178}
+html[data-theme="light"] input,html[data-theme="light"] button{background:#ffffff;color:#1a1f33}
+html[data-theme="light"] .stat{background:rgba(124,92,255,.08);border-color:rgba(124,92,255,.3)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;padding:24px16px}
+.wrap{max-width:1040px;margin:0 auto}
+h1{font-size:22px;margin-bottom:4px}
+.desc{color:var(--sub);font-size:13px;line-height:1.6}
+.cardish{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input,button{font-family:inherit;font-size:14px;border-radius:10px;border:1px solid var(--line);background:#0f1426;color:var(--txt);padding:10px12px}
+input{flex:1;min-width:220px}
+button{cursor:pointer;font-weight:700}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+button.cyan{background:transparent;border-color:var(--cyan);color:var(--cyan)}
+button:hover{filter:brightness(1.12)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:16px}
+.stat{background:rgba(124,92,255,.10);border:1px solid rgba(124,92,255,.35);border-radius:12px;padding:12px;text-align:center}
+.stat b{display:block;font-size:24px;color:var(--cyan)}
+.stat span{font-size:12px;color:var(--sub)}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+th,td{padding:9px10px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--sub);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+tr:hover td{background:rgba(124,92,255,.06)}
+td.num,th.num{text-align:right}
+.medal{font-weight:800}
+.pill{display:inline-block;padding:2px8px;border-radius:99px;font-size:12px;font-weight:700}
+.p90{background:rgba(251,191,36,.15);color:var(--gold)}
+.p70{background:rgba(34,211,238,.15);color:var(--cyan)}
+.p50{background:rgba(245,158,11,.15);color:#f59e0b}
+.p00{background:rgba(248,113,113,.15);color:#f87171}
+.msg{margin-top:12px;font-size:13px;color:var(--sub)}
+.msg.err{color:#f87171}
+.msg.ok{color:#34d399}
+.tag{display:inline-block;background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.4);color:var(--cyan);border-radius:8px;padding:2px8px;font-size:11px;font-weight:700}
+footer{margin-top:22px;color:var(--sub);font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row" style="justify-content:space-between;align-items:center">
+    <h1>📊 Panel Guru — Rekap Kuis DKV</h1>
+    <button id="p-theme" title="Ganti tema">☀️</button>
+  </div>
+  <p class="desc">Data dikirim siswa lewat tombol <b>📤 Kirim Hasil</b> di aplikasi → tersimpan di Supabase → tampil di sini sebagai peringkat. Cukup isi kredensial sekali (tersimpan di browser ini).</p>
+
+  <div class="cardish">
+    <div class="row">
+      <input id="p-url" placeholder="Project URL  (https://xxxx.supabase.co)">
+      <input id="p-key" placeholder="anon public key  (eyJhbGci...)" style="min-width:280px">
+      <button class="primary" id="p-save">💾 Simpan</button>
+      <button class="cyan" id="p-load">🔄 Muat Data</button>
+    </div>
+    <div class="msg" id="p-msg">Belum ada kredensial tersimpan.</div>
+    <div class="stats" id="p-stats" style="display:none">
+      <div class="stat"><b id="s-kiriman">0</b><span>Kiriman</span></div>
+      <div class="stat"><b id="s-siswa">0</b><span>Siswa unik</span></div>
+      <div class="stat"><b id="s-rata">0%</b><span>Rata-rata skor</span></div>
+      <div class="stat"><b id="s-tertinggi">0%</b><span>Skor tertinggi</span></div>
+    </div>
+  </div>
+
+  <div class="cardish">
+    <div class="row" style="justify-content:space-between">
+      <b>🏆 Peringkat (berdasarkan rekor terbaik)</b>
+      <button class="cyan" id="p-csv" style="display:none">⬇ Unduh CSV</button>
+    </div>
+    <div id="p-rank-wrap" class="msg">Muat data dulu untuk melihat peringkat.</div>
+  </div>
+
+  <div class="cardish">
+    <b>🧾 Kiriman terakhir</b>
+    <div id="p-raw-wrap" class="msg">Belum ada data.</div>
+  </div>
+
+  <div class="cardish">
+    <b>❓ Bank Soal Custom (untuk aplikasi siswa)</b>
+    <p class="desc" style="margin-top:4px">Soal baru otomatis terunduh ke aplikasi siswa saat aplikasi dibuka (membutuhkan Supabase terpasang). Jawaban benar ditentukan lewat pilihan A/B/C/D.</p>
+    <div class="row" style="margin-top:10px">
+      <select id="c-topic" style="flex:0 0 170px"></select>
+      <input id="c-q" placeholder="Pertanyaan…">
+    </div>
+    <div class="row" style="margin-top:8px">
+      <input id="c-o0" placeholder="Opsi A">
+      <input id="c-o1" placeholder="Opsi B">
+      <input id="c-o2" placeholder="Opsi C">
+      <input id="c-o3" placeholder="Opsi D">
+    </div>
+    <div class="row" style="margin-top:8px">
+      <select id="c-a" style="flex:0 0 110px">
+        <option value="0">A = benar</option>
+        <option value="1">B = benar</option>
+        <option value="2">C = benar</option>
+        <option value="3">D = benar</option>
+      </select>
+      <input id="c-e" placeholder="Penjelasan (opsional)">
+      <button class="primary" id="c-add">➕ Tambah Soal</button>
+    </div>
+    <div class="msg" id="c-msg">Supabase belum diatur.</div>
+    <div id="c-list" class="msg">Belum ada soal custom.</div>
+  </div>
+
+  <footer>DKV Prompt Studio · Panel Guru · data hanya-baca-tidak-bisa-diubah (RLS)</footer>
+</div>
+
+<script>
+const CFGK = 'dkv_panel_cfg';
+let ROWS = [];
+const $ = s => document.querySelector(s);
+function msg(text, cls){ const el = $('#p-msg'); el.textContent = text; el.className = 'msg' + (cls ? ' ' + cls : ''); }
+function cfg(){ try{ return JSON.parse(localStorage.getItem(CFGK)) || {url:'', anon:''}; }catch(e){ return {url:'', anon:''}; } }
+$('#p-url').value = cfg().url || '';
+$('#p-key').value = cfg().anon || '';
+if(cfg().url) msg('Kredensial tersimpan — klik "Muat Data".', 'ok');
+
+const THEMEK = 'dkv_panel_theme';
+function applyTheme(){
+  const t = localStorage.getItem(THEMEK) || 'dark';
+  document.documentElement.dataset.theme = t;
+  $('#p-theme').textContent = t === 'light' ? '🌙' : '☀️';
+}
+applyTheme();
+$('#p-theme').addEventListener('click', () => {
+  const cur = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  localStorage.setItem(THEMEK, cur);
+  applyTheme();
+});
+
+$('#p-save').addEventListener('click', () => {
+  const url = $('#p-url').value.trim(), anon = $('#p-key').value.trim();
+  if(!url || !anon){ msg('URL dan key harus diisi keduanya.', 'err'); return; }
+  localStorage.setItem(CFGK, JSON.stringify({url:url, anon:anon}));
+  msg('Tersimpan ✓ — klik "Muat Data".', 'ok');
+});
+
+function pctClass(p){ return p >= 90 ? 'p90' : p >= 70 ? 'p70' : p >= 50 ? 'p50' : 'p00'; }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function aggregate(rows){
+  const by = {};
+  rows.forEach(r => {
+    const k = r.nama || '(tanpa nama)';
+    if(!by[k]) by[k] = {nama:k, main:0, best:0, sum:0, last:'', tim:'', badges:''};
+    const a = by[k];
+    a.main++; a.sum += (r.pct || 0);
+    if((r.pct || 0) >= a.best){ a.best = r.pct || 0; a.tim = r.tim || a.tim; a.badges = r.badges || a.badges; }
+    const d = (r.tanggal || '').toString();
+    if(d > a.last) a.last = d;
+  });
+  return Object.values(by).map(a => (a.rata = a.main ? Math.round(a.sum / a.main) : 0, a))
+    .sort((x, y) => y.best - x.best || y.rata - x.rata || y.main - x.main);
+}
+
+function render(){
+  const uniq = aggregate(ROWS);
+  $('#p-stats').style.display = '';
+  $('#s-kiriman').textContent = ROWS.length;
+  $('#s-siswa').textContent = uniq.length;
+  $('#s-rata').textContent = (ROWS.length ? Math.round(ROWS.reduce((s, r) => s + (r.pct || 0), 0) / ROWS.length) : 0) + '%';
+  $('#s-tertinggi').textContent = (ROWS.length ? Math.max.apply(null, ROWS.map(r => r.pct || 0)) : 0) + '%';
+
+  if(!uniq.length){ $('#p-rank-wrap').innerHTML = '<span class="msg">Belum ada kiriman.</span>'; }
+  else{
+    const medals = ['🥇', '🥈', '🥉'];
+    $('#p-rank-wrap').innerHTML = '<table><thead><tr><th style="width:44px">#</th><th>Nama</th><th class="num">Main</th><th class="num">Rekor</th><th class="num">Rata-rata</th><th class="num">Bintang</th><th>Terakhir</th></tr></thead><tbody>' +
+      uniq.map((a, i) =>
+        '<tr><td class="medal">' + (medals[i] || (i + 1)) + '</td><td><b>' + esc(a.nama) + '</b>' +
+        (a.tim ? ' <span class="tag">' + esc(a.tim) + '</span>' : '') + '</td>' +
+        '<td class="num">' + a.main + '</td>' +
+        '<td class="num"><span class="pill ' + pctClass(a.best) + '">' + a.best + '%</span></td>' +
+        '<td class="num">' + a.rata + '%</td>' +
+        '<td class="num">' + '★'.repeat(Math.max(1, Math.round(a.best / 20))) + '</td>' +
+        '<td>' + esc(a.last) + '</td></tr>').join('') +
+      '</tbody></table>';
+    $('#p-csv').style.display = '';
+  }
+
+  const last15 = ROWS.slice(0, 15);
+  $('#p-raw-wrap').innerHTML = last15.length ?
+    '<table><thead><tr><th>Tanggal</th><th>Nama</th><th>Topik</th><th class="num">Skor</th><th>Tim</th></tr></thead><tbody>' +
+    last15.map(r =>
+      '<tr><td>' + esc(r.tanggal) + '</td><td>' + esc(r.nama) + '</td><td>' + esc(r.topik) + '</td>' +
+      '<td class="num"><span class="pill ' + pctClass(r.pct || 0) + '">' + (r.pct || 0) + '%</span> (' + (r.benar || 0) + '/' + (r.total || 0) + ')</td>' +
+      '<td>' + esc(r.tim || '—') + '</td></tr>').join('') + '</tbody></table>' +
+    (ROWS.length > 15 ? '<p class="desc" style="margin-top:8px">Menampilkan15 dari ' + ROWS.length + ' kiriman terakhir.</p>' : '')
+    : 'Belum ada kiriman.';
+}
+
+$('#p-load').addEventListener('click', () => {
+  const c = cfg();
+  const url = $('#p-url').value.trim() || c.url, anon = $('#p-key').value.trim() || c.anon;
+  if(!url || !anon){ msg('Isi URL dan anon key dulu, lalu Simpan.', 'err'); return; }
+  msg('Memuat data…');
+  fetch(url.replace(/\/+$/, '') + '/rest/v1/hasil_kuis?select=nama,topik,pct,benar,total,bintang,tim,badges,tanggal,dikirim&order=dikirim.desc&limit=1000', {
+    headers:{'apikey':anon, 'Authorization':'Bearer ' + anon}
+  }).then(r => r.ok ? r.json() : r.text().then(t => { throw new Error(t.slice(0, 200)); }))
+    .then(rows => {
+      ROWS = rows || [];
+      render();
+      msg('Berhasil memuat ' + ROWS.length + ' kiriman ✓', 'ok');
+    })
+    .catch(e => msg('Gagal memuat: ' + (e && e.message ? e.message : e) + ' — cek URL/key dan jalankan setup-supabase.sql.', 'err'));
+});
+
+$('#p-csv').addEventListener('click', () => {
+  const uniq = aggregate(ROWS);
+  if(!uniq.length){ msg('Belum ada data untuk diekspor.', 'err'); return; }
+  const csv = '\ufeffperingkat,nama,main,rekor_pct,rata_rata_pct,terakhir\n' +
+    uniq.map((a, i) => [i + 1, '"' + a.nama.replace(/"/g, '""') + '"', a.main, a.best, a.rata, a.last].join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+  const el = document.createElement('a');
+  el.href = URL.createObjectURL(blob);
+  el.download = 'peringkat-kuis-dkv.csv';
+  document.body.appendChild(el); el.click(); el.remove();
+  setTimeout(() => URL.revokeObjectURL(el.href), 4000);
+  msg('CSV peringkat diunduh ✓', 'ok');
+});
+
+/* ---- Bank soal custom ---- */
+const TOPIC_OPTS = [['tipografi','🔤 Tipografi'],['warna','🌈 Warna & Komposisi'],['fotografi','📷 Fotografi'],['grading','🎨 Grading'],['branding','🏷️ Branding'],['video','🎬 Video'],['software','💻 Software'],['cetak','📦 Cetak'],['ai','🤖 AI Prompting']];
+$('#c-topic').innerHTML = TOPIC_OPTS.map(t => '<option value="' + t[0] + '">' + t[1] + '</option>').join('');
+function cCreds(){ const c = cfg(); return {url:($('#p-url').value.trim() || c.url), anon:($('#p-key').value.trim() || c.anon)}; }
+function cMsg(t, cls){ const el = $('#c-msg'); el.textContent = t; el.className = 'msg' + (cls ? ' ' + cls : ''); }
+function loadCList(){
+  const cr = cCreds();
+  if(!cr.url || !cr.anon){ cMsg('Supabase belum diatur — isi URL & key di atas.', 'err'); return; }
+  fetch(cr.url.replace(/\/+$/, '') + '/rest/v1/soal_custom?select=id,topik,pertanyaan,opsi,jawaban,penjelasan&order=created_at.desc&limit=50', {
+    headers:{'apikey':cr.anon, 'Authorization':'Bearer ' + cr.anon}
+  }).then(r => r.ok ? r.json() : r.text().then(t => { throw new Error(t.slice(0, 160)); }))
+    .then(rows => {
+      if(!rows.length){ $('#c-list').innerHTML = 'Belum ada soal custom.'; cMsg('Belum ada soal — tambahkan di atas.', 'ok'); return; }
+      $('#c-list').innerHTML = '<table><thead><tr><th>Topik</th><th>Pertanyaan</th><th class="num">Jawaban</th><th></th></tr></thead><tbody>' +
+        rows.map(r => '<tr><td>' + esc((TOPIC_OPTS.find(t => t[0] === r.topik) || ['?', '?'])[1]) + '</td>' +
+          '<td>' + esc(r.pertanyaan) + '</td>' +
+          '<td class="num"><b>' + ('ABCD'[r.jawaban] || '?') + '</b></td>' +
+          '<td><button class="cyan" data-del="' + r.id + '" style="padding:4px8px;font-size:12px">✕</button></td></tr>').join('') +
+        '</tbody></table>';
+      cMsg(rows.length + ' soal custom ✓ — aplikasi siswa mengunduhnya otomatis.', 'ok');
+    }).catch(e => cMsg('Gagal memuat: ' + e.message, 'err'));
+}
+$('#c-add').addEventListener('click', () => {
+  const cr = cCreds();
+  if(!cr.url || !cr.anon){ cMsg('Supabase belum diatur — isi URL & key di atas dulu.', 'err'); return; }
+  const q = $('#c-q').value.trim();
+  const o = [0,1,2,3].map(i => $('#c-o' + i).value.trim());
+  if(!q || o.some(x => !x)){ cMsg('Pertanyaan dan4 opsi wajib diisi.', 'err'); return; }
+  const row = {topik:$('#c-topic').value, pertanyaan:q, opsi:o, jawaban:+$('#c-a').value, penjelasan:$('#c-e').value.trim()};
+  fetch(cr.url.replace(/\/+$/, '') + '/rest/v1/soal_custom', {
+    method:'POST',
+    headers:{'apikey':cr.anon, 'Authorization':'Bearer ' + cr.anon, 'Content-Type':'application/json', 'Prefer':'return=minimal'},
+    body:JSON.stringify(row)
+  }).then(r => {
+    if(!r.ok) return r.text().then(t => { throw new Error(t.slice(0, 160)); });
+    $('#c-q').value = ''; [0,1,2,3].forEach(i => $('#c-o' + i).value = ''); $('#c-e').value = '';
+    cMsg('Soal ditambahkan ✓', 'ok');
+    loadCList();
+  }).catch(e => cMsg('Gagal menambah: ' + e.message, 'err'));
+});
+$('#c-list').addEventListener('click', e => {
+  const b = e.target.closest('[data-del]');
+  if(!b) return;
+  const cr = cCreds();
+  if(!cr.url || !cr.anon) return;
+  if(!confirm('Hapus soal ini?')) return;
+  fetch(cr.url.replace(/\/+$/, '') + '/rest/v1/soal_custom?id=eq.' + b.dataset.del, {
+    method:'DELETE',
+    headers:{'apikey':cr.anon, 'Authorization':'Bearer ' + cr.anon}
+  }).then(r => {
+    if(!r.ok) throw new Error('hapus gagal');
+    cMsg('Soal dihapus.', 'ok');
+    loadCList();
+  }).catch(e => cMsg('Gagal: ' + e.message, 'err'));
+});
+if(cfg().url) loadCList();
+</script>
+</body>
+</html>
